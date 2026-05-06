@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Esports Club - ADMIN PANEL (Premium)</title>
+    
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+    
+    <style>
+        /* =========================================
+           GLOBAL ADMIN STYLES
+        ========================================= */
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { margin: 0; padding: 0; background: #f4f7f6; color: #333; }
+        
+        .header { background: #0f1123; color: #06b6d4; padding: 20px; text-align: center; font-size: 24px; font-weight: bold; border-bottom: 4px solid #7c3aed; position: sticky; top: 0; z-index: 100;}
+        
+        .nav-tabs { display: flex; flex-wrap: wrap; background: #fff; border-bottom: 1px solid #ddd; padding: 0 10px; }
+        .nav-tabs button { flex: 1 1 120px; padding: 15px; border: none; background: none; font-weight: bold; cursor: pointer; color: #666; border-bottom: 3px solid transparent; transition: 0.3s; font-size: 14px; text-align: center;}
+        .nav-tabs button.active { color: #7c3aed; border-bottom: 3px solid #7c3aed; }
+        .nav-tabs button:hover { background: #f9f9f9; }
+        
+        .container { max-width: 900px; margin: 20px auto; padding: 0 15px 50px; }
+        .tab-content { display: none; animation: fadeIn 0.3s; }
+        .tab-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .card { background: #fff; border-radius: 12px; padding: 20px; margin-bottom: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); border: 1px solid #eee; }
+        .card h3 { margin-top: 0; color: #0f1123; border-bottom: 2px dashed #eee; padding-bottom: 10px; margin-bottom: 15px; }
+        
+        label { font-size: 13px; font-weight: bold; color: #555; display: block; margin-top: 10px; margin-bottom: 5px; }
+        input, select, textarea { width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 14px; outline: none; }
+        input:focus, select:focus, textarea:focus { border-color: #06b6d4; }
+        
+        .btn { display: inline-block; width: 100%; padding: 12px; margin-top: 10px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 14px; color: #fff; transition: 0.2s; }
+        .btn:active { transform: scale(0.98); }
+        .btn-primary { background: linear-gradient(135deg, #06b6d4, #7c3aed); }
+        .btn-success { background: #22c55e; }
+        .btn-danger { background: #ef4444; }
+        .btn-warning { background: #f97316; }
+        .btn-info { background: #3b82f6; }
+        
+        .flex-btns { display: flex; gap: 10px; flex-wrap: wrap;}
+        .flex-btns .btn { flex: 1; min-width: 140px;}
+
+        .list-item { background: #fdfdfd; border: 1px solid #e0e0e0; padding: 15px; border-radius: 10px; margin-bottom: 15px; }
+        .list-item p { margin: 5px 0; font-size: 14px; }
+        .badge { padding: 3px 8px; border-radius: 5px; font-size: 11px; font-weight: bold; color: #fff; }
+        .bg-red { background: #ef4444; } .bg-green { background: #22c55e; } .bg-blue { background: #3b82f6; } .bg-orange { background: #f97316; }
+
+        #loader { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.8); z-index: 999; display: none; align-items: center; justify-content: center; font-size: 20px; font-weight: bold; color: #7c3aed; }
+        
+        .input-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px;}
+        .input-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;}
+        .prize-section { background: #f9fafb; border: 1px solid #e2e8f0; padding: 15px; border-radius: 8px; margin-top: 15px; }
+        .prize-section h4 { margin: 0 0 10px 0; color: #ef4444; }
+    </style>
+</head>
+<body>
+
+    <div class="header">⚙️ ESPORTS ADMIN PANEL</div>
+    
+    <div class="nav-tabs">
+        <button class="active" onclick="switchTab('settings', this)">Settings & Notice</button>
+        <button onclick="switchTab('rules', this)">Manage Rules</button>
+        <button onclick="switchTab('add-match', this)">Add Match</button>
+        <button onclick="switchTab('manage-matches', this)">Manage Matches</button>
+        <button onclick="switchTab('results', this)">Results (Payout)</button>
+        <button onclick="switchTab('deposits', this)">Deposits</button>
+        <button onclick="switchTab('withdraws', this)">Withdraws</button>
+        <button onclick="switchTab('users', this)">Users Balance</button>
+    </div>
+
+    <div id="loader">Processing... Please Wait...</div>
+
+    <div class="container">
+        
+        <!-- =====================================
+             1. SETTINGS TAB (Bkash & Notice)
+        ====================================== -->
+        <div id="tab-settings" class="tab-content active">
+            <div class="card">
+                <h3>App Settings & Broadcast Notice</h3>
+                <label>Deposit bKash Number (এটাই অ্যাপে শো করবে)</label>
+                <input type="text" id="set-bkash" placeholder="01918116107">
+                
+                <label>App Notice / Broadcast Message (নোটিশ বারে শো করবে)</label>
+                <textarea id="set-notice" rows="6" placeholder="রুম আইডি দেওয়া হয়েছে, অ্যাপ চেক করুন..."></textarea>
+                
+                <button class="btn btn-primary" onclick="saveSettings()">Save Settings</button>
+            </div>
+        </div>
+
+        <!-- =====================================
+             2. RULES MANAGEMENT TAB
+        ====================================== -->
+        <div id="tab-rules" class="tab-content">
+            <div class="card">
+                <h3>Manage Game Rules</h3>
+                <p style="font-size:12px; color:#ef4444;">সিলেক্ট করে নিয়ম লিখুন। এটি অ্যাপের "সব নিয়ম কানুন" বা নির্দিষ্ট গেমের অপশনে দেখাবে।</p>
+                
+                <label>Select Game Category</label>
+                <select id="rule-category" onchange="loadRuleForCategory()">
+                    <option value="br">BR Match</option>
+                    <option value="clash">Clash Squad</option>
+                    <option value="lw">Lone Wolf</option>
+                    <option value="cs2v2">CS 2v2</option>
+                    <option value="brsquad">BR Squad</option>
+                    <option value="free">Free Match</option>
+                    <option value="general">General App Rules</option>
+                </select>
+
+                <label>Rules for selected category</label>
+                <textarea id="rule-text" rows="8" placeholder="এই গেমের জন্য নিয়ম কানুন লিখুন..."></textarea>
+                
+                <button class="btn btn-success" onclick="saveRules()">Save Rules</button>
+            </div>
+        </div>
+
+        <!-- =====================================
+             3. ADD MATCH TAB
+        ====================================== -->
+        <div id="tab-add-match" class="tab-content">
+            <div class="card">
+                <h3>Create New Match</h3>
+                
+                <label>Game Category</label>
+                <select id="m-type">
+                    <option value="br">BR Match (Classic)</option>
+                    <option value="clash">Clash Squad (4v4)</option>
+                    <option value="lw">Lone Wolf (1v1 / 2v2)</option>
+                    <option value="cs2v2">CS 2v2</option>
+                    <option value="brsquad">BR Squad</option>
+                    <option value="free">Free Match</option>
+                </select>
+                
+                <label>Match Name (যেমন: BR Solo - 01)</label>
+                <input type="text" id="m-name">
+                
+                <div class="input-grid">
+                    <div>
+                        <label>Map</label>
+                        <input type="text" id="m-map" value="Bermuda">
+                    </div>
+                    <div>
+                        <label>Mode (Solo/Duo/Squad)</label>
+                        <input type="text" id="m-mode" value="SOLO">
+                    </div>
+                </div>
+                
+                <div class="input-grid">
+                    <div>
+                        <label>Time Schedule</label>
+                        <input type="text" id="m-time" placeholder="10 May, 8:00 PM">
+                    </div>
+                    <div>
+                        <label>Total Player Slots</label>
+                        <input type="number" id="m-slots" value="48">
+                    </div>
+                </div>
+                
+                <div class="input-grid">
+                    <div><label>Entry Fee (TK)</label><input type="number" id="m-fee"></div>
+                    <div><label>Total Win Prize (TK)</label><input type="number" id="m-total-prize" placeholder="Total Pool"></div>
+                </div>
+                
+                <!-- MANUAL PRIZE POOL SECTION -->
+                <div class="prize-section">
+                    <h4>🏆 Manual Prize Pool Setup</h4>
+                    <div class="input-grid-3">
+                        <div><label>1st Prize</label><input type="number" id="m-1st" placeholder="TK"></div>
+                        <div><label>2nd Prize</label><input type="number" id="m-2nd" placeholder="TK"></div>
+                        <div><label>3rd Prize</label><input type="number" id="m-3rd" placeholder="TK"></div>
+                    </div>
+                    <label>Per Kill Prize (TK)</label>
+                    <input type="number" id="m-kill" placeholder="Per Kill TK">
+                </div>
+                
+                <button class="btn btn-success" onclick="addMatch()">Publish Match</button>
+            </div>
+        </div>
+
+        <!-- =====================================
+             4. MANAGE MATCHES TAB
+        ====================================== -->
+        <div id="tab-manage-matches" class="tab-content">
+            <button class="btn btn-primary" onclick="loadMatches()">🔄 Refresh Match List</button>
+            <div id="admin-matches-list" style="margin-top: 15px;"></div>
+        </div>
+
+        <!-- =====================================
+             5. RESULTS (PAYOUT) TAB
+        ====================================== -->
+        <div id="tab-results" class="tab-content">
+            <button class="btn btn-primary" onclick="loadResults()">🔄 Refresh Results</button>
+            <div id="admin-results-list" style="margin-top: 15px;"></div>
+        </div>
+
+        <!-- =====================================
+             6. DEPOSITS TAB
+        ====================================== -->
+        <div id="tab-deposits" class="tab-content">
+            <button class="btn btn-primary" onclick="loadDeposits()">🔄 Refresh Deposits</button>
+            <div id="admin-deposits-list" style="margin-top: 15px;"></div>
+        </div>
+
+        <!-- =====================================
+             7. WITHDRAWS TAB
+        ====================================== -->
+        <div id="tab-withdraws" class="tab-content">
+            <button class="btn btn-primary" onclick="loadWithdraws()">🔄 Refresh Withdraws</button>
+            <div id="admin-withdraws-list" style="margin-top: 15px;"></div>
+        </div>
+
+        <!-- =====================================
+             8. USERS BALANCE TAB
+        ====================================== -->
+        <div id="tab-users" class="tab-content">
+            <div class="card">
+                <h3>Search User by Username</h3>
+                <div style="display:flex; gap:10px;">
+                    <input type="text" id="search-username" placeholder="Enter exact username">
+                    <button class="btn btn-primary" style="margin-top:0; width:auto;" onclick="searchUser()">Search</button>
+                </div>
+                <div id="user-edit-area" style="margin-top:20px; display:none;">
+                    <h4 id="u-display-name" style="color:#7c3aed;"></h4>
+                    <input type="hidden" id="u-edit-id">
+                    <label>Deposit Balance (TK)</label>
+                    <input type="number" id="u-dep">
+                    <label>Winning Balance (TK)</label>
+                    <input type="number" id="u-win">
+                    <button class="btn btn-success" onclick="updateUserBalance()">Save Balance</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- =========================================================================
+         JAVASCRIPT LOGIC
+    ========================================================================== -->
+    <script>
+        // --- FIREBASE INITIALIZATION ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyAlfHgLh95meC6jN-BO4BqPHd2ccApT6DA",
+            authDomain: "poscim-6b7f4.firebaseapp.com",
+            projectId: "poscim-6b7f4",
+            storageBucket: "poscim-6b7f4.firebasestorage.app",
+            messagingSenderId: "6515294508",
+            appId: "1:6515294508:web:c98ddf822e190248f1ac89",
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        // UTILS
+        function showLoader() { document.getElementById('loader').style.display = 'flex'; }
+        function hideLoader() { document.getElementById('loader').style.display = 'none'; }
+
+        // TAB SWITCHER
+        function switchTab(tabId, btn) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.nav-tabs button').forEach(b => b.classList.remove('active'));
+            document.getElementById('tab-' + tabId).classList.add('active');
+            btn.classList.add('active');
+
+            if(tabId === 'settings') loadSettings();
+            if(tabId === 'rules') loadRuleForCategory();
+            if(tabId === 'manage-matches') loadMatches();
+            if(tabId === 'deposits') loadDeposits();
+            if(tabId === 'withdraws') loadWithdraws();
+            if(tabId === 'results') loadResults();
+        }
+
+        // --- 1. SETTINGS & NOTICE ---
+        async function loadSettings() {
+            try {
+                const doc = await db.collection('settings').doc('general').get();
+                if(doc.exists) {
+                    document.getElementById('set-bkash').value = doc.data().bkashNumber || '';
+                    document.getElementById('set-notice').value = doc.data().notice || '';
+                }
+            } catch(e) { console.error(e); }
+        }
+
+        async function saveSettings() {
+            showLoader();
+            try {
+                await db.collection('settings').doc('general').set({
+                    bkashNumber: document.getElementById('set-bkash').value,
+                    notice: document.getElementById('set-notice').value
+                }, {merge: true});
+                hideLoader();
+                alert('Settings Updated Successfully!');
+            } catch(e) { hideLoader(); alert('Error saving settings.'); }
+        }
+
+        // --- 2. RULES MANAGEMENT ---
+        async function loadRuleForCategory() {
+            const cat = document.getElementById('rule-category').value;
+            showLoader();
+            try {
+                const doc = await db.collection('rules').doc(cat).get();
+                if(doc.exists) {
+                    document.getElementById('rule-text').value = doc.data().ruleText || '';
+                } else {
+                    document.getElementById('rule-text').value = '';
+                }
+                hideLoader();
+            } catch(e) { hideLoader(); console.error(e); }
+        }
+
+        async function saveRules() {
+            const cat = document.getElementById('rule-category').value;
+            const text = document.getElementById('rule-text').value;
+            showLoader();
+            try {
+                await db.collection('rules').doc(cat).set({
+                    ruleText: text,
+                    updatedAt: Date.now()
+                });
+                hideLoader();
+                alert('Rules Saved Successfully for ' + cat.toUpperCase());
+            } catch(e) { hideLoader(); alert("Error saving rules."); }
+        }
+
+        // --- 3. ADD MATCH ---
+        async function addMatch() {
+            const name = document.getElementById('m-name').value;
+            const time = document.getElementById('m-time').value;
+            if(!name || !time) return alert("Please fill Match Name and Time.");
+
+            const prize1st = parseInt(document.getElementById('m-1st').value) || 0;
+            const prize2nd = parseInt(document.getElementById('m-2nd').value) || 0;
+            const prize3rd = parseInt(document.getElementById('m-3rd').value) || 0;
+            const prizeKill = parseInt(document.getElementById('m-kill').value) || 0;
+            const totalPrize = parseInt(document.getElementById('m-total-prize').value) || 0;
+
+            const matchData = {
+                gameType: document.getElementById('m-type').value,
+                name: name,
+                map: document.getElementById('m-map').value,
+                mode: document.getElementById('m-mode').value,
+                schedule: time,
+                entryFee: parseInt(document.getElementById('m-fee').value) || 0,
+                winPrize: totalPrize, 
+                prize1st: prize1st,
+                prize2nd: prize2nd,
+                prize3rd: prize3rd,
+                perKill: prizeKill,
+                totalSlots: parseInt(document.getElementById('m-slots').value) || 48,
+                joinedSlots: 0,
+                roomId: '',
+                roomPass: '',
+                status: 'upcoming',
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            };
+
+            showLoader();
+            try {
+                await db.collection('matches').add(matchData);
+                document.querySelectorAll('#tab-add-match input').forEach(i => {
+                    if(i.id !== 'm-map' && i.id !== 'm-mode' && i.id !== 'm-slots') i.value = '';
+                });
+                hideLoader();
+                alert("Match Created Successfully! Users will receive Notification.");
+            } catch(e) { hideLoader(); alert("Error Creating Match."); }
+        }
+
+        // --- 4. MANAGE MATCHES, ROOM ID & DELETE ---
+        async function loadMatches() {
+            const list = document.getElementById('admin-matches-list');
+            list.innerHTML = 'Loading matches...';
+            try {
+                const snap = await db.collection('matches').orderBy('createdAt', 'desc').get();
+                list.innerHTML = '';
+                if(snap.empty) { list.innerHTML = 'No matches found.'; return; }
+
+                snap.forEach(doc => {
+                    const m = doc.data();
+                    let statColor = m.status === 'upcoming' ? 'bg-blue' : (m.status === 'playing' ? 'bg-orange' : 'bg-red');
+                    
+                    list.innerHTML += `
+                    <div class="list-item" id="card_${doc.id}">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <h3 style="margin:0; color:#0f1123;">${m.name}</h3>
+                            <span class="badge ${statColor}">${m.status.toUpperCase()}</span>
+                        </div>
+                        <p style="color:#666; font-size:12px;">Category: <b>${m.gameType}</b> | Joined: ${m.joinedSlots}/${m.totalSlots} | Time: ${m.schedule}</p>
+                        <p style="color:#ef4444; font-size:11px; font-weight:bold;">1st: ${m.prize1st || 0} | 2nd: ${m.prize2nd || 0} | 3rd: ${m.prize3rd || 0} | Kill: ${m.perKill || 0}</p>
+
+                        <div style="display:flex; gap:10px; margin-top:10px;">
+                            <div style="flex:1;">
+                                <label style="margin-top:0;">Room ID</label>
+                                <input type="text" id="rid_${doc.id}" value="${m.roomId || ''}" placeholder="Enter Room ID">
+                            </div>
+                            <div style="flex:1;">
+                                <label style="margin-top:0;">Password</label>
+                                <input type="text" id="rpass_${doc.id}" value="${m.roomPass || ''}" placeholder="Enter Pass">
+                            </div>
+                        </div>
+                        <button class="btn btn-info" onclick="saveRoom('${doc.id}')">Save Room Info</button>
+
+                        <hr style="border:1px dashed #ddd; margin: 15px 0;">
+                        
+                        <div class="flex-btns">
+                            <button class="btn btn-warning" onclick="changeStatus('${doc.id}', 'playing')">▶️ Set Playing</button>
+                            <button class="btn btn-danger" style="background:#555;" onclick="setCompletedAndDelete('${doc.id}')">⏹️ Played (Delete in 5 Min)</button>
+                            <button class="btn btn-danger" style="background:#dc2626;" onclick="deleteMatchNow('${doc.id}')">🗑️ Delete Now</button>
+                        </div>
+                    </div>`;
+                });
+            } catch(e) { list.innerHTML = 'Error loading matches.'; }
+        }
+
+        async function saveRoom(id) {
+            const rid = document.getElementById(`rid_${id}`).value;
+            const rpass = document.getElementById(`rpass_${id}`).value;
+            showLoader();
+            try {
+                await db.collection('matches').doc(id).update({ roomId: rid, roomPass: rpass });
+                hideLoader(); alert("Room Details Saved Successfully!");
+            } catch(e) { hideLoader(); alert("Error saving room."); }
+        }
+
+        async function changeStatus(id, stat) {
+            showLoader();
+            try {
+                await db.collection('matches').doc(id).update({ status: stat });
+                hideLoader(); alert(`Match status changed to ${stat.toUpperCase()}`);
+                loadMatches();
+            } catch(e) { hideLoader(); alert("Error."); }
+        }
+
+        // Auto Delete Match after 5 Minutes
+        async function setCompletedAndDelete(id) {
+            const confirmAction = confirm("This will set match to ENDED and automatically delete it from database after 5 minutes. Proceed?");
+            if(!confirmAction) return;
+
+            showLoader();
+            try {
+                await db.collection('matches').doc(id).update({ status: 'completed' });
+                hideLoader(); 
+                alert("Match is now ENDED. It will be permanently deleted after 5 minutes.");
+                
+                const card = document.getElementById(`card_${id}`);
+                if(card) card.style.opacity = '0.5';
+
+                setTimeout(async () => {
+                    try { await db.collection('matches').doc(id).delete(); } catch(e) {}
+                }, 300000); 
+
+                loadMatches();
+            } catch(e) { hideLoader(); alert("Error."); }
+        }
+
+        // Instant Delete Feature
+        async function deleteMatchNow(id) {
+            if(!confirm("Are you sure you want to instantly delete this match? This cannot be undone!")) return;
+            showLoader();
+            try {
+                await db.collection('matches').doc(id).delete();
+                hideLoader();
+                alert("Match deleted successfully!");
+                loadMatches();
+            } catch(e) {
+                hideLoader();
+                alert("Error deleting match.");
+            }
+        }
+
+        // --- 5. RESULTS (PAYOUTS) ---
+        async function loadResults() {
+            const list = document.getElementById('admin-results-list');
+            list.innerHTML = 'Loading results...';
+            try {
+                const snap = await db.collection('resultSubmissions').where('status', '==', 'pending').get();
+                list.innerHTML = '';
+                if(snap.empty) { list.innerHTML = 'No pending results.'; return; }
+
+                snap.forEach(doc => {
+                    const d = doc.data();
+                    let posText = d.position === "1" ? "Booyah (1st)" : `${d.position} Position`;
+                    list.innerHTML += `
+                    <div class="list-item">
+                        <p><b>User (App):</b> ${d.username}</p>
+                        <p><b>Game Name:</b> ${d.inGameName} | <b>UID:</b> ${d.inGameUid}</p>
+                        <p><b>Claim:</b> ${posText} | <b>Kills:</b> ${d.kills}</p>
+                        <p><b>Calculated Prize:</b> <span style="color:#22c55e; font-size:18px; font-weight:bold;">${d.expectedPrize} TK</span></p>
+                        
+                        <div class="flex-btns" style="margin-top:10px;">
+                            <button class="btn btn-success" onclick="approveResult('${doc.id}', '${d.userId}', ${d.expectedPrize})">✅ Approve & Pay</button>
+                            <button class="btn btn-danger" onclick="rejectTransaction('${doc.id}', 'resultSubmissions')">❌ Reject (Fake)</button>
+                        </div>
+                    </div>`;
+                });
+            } catch(e) { list.innerHTML = 'Error loading results.'; }
+        }
+
+        async function approveResult(docId, userId, amount) {
+            showLoader();
+            try {
+                const userRef = db.collection('users').doc(userId);
+                const userDoc = await userRef.get();
+                if(userDoc.exists) {
+                    await userRef.update({ 
+                        winningBalance: (userDoc.data().winningBalance || 0) + amount,
+                        matchesWon: (userDoc.data().matchesWon || 0) + 1
+                    });
+                    await db.collection('resultSubmissions').doc(docId).update({ status: 'approved' });
+                    hideLoader(); alert("Prize money sent to user's Winning Balance!");
+                    loadResults();
+                }
+            } catch(e) { hideLoader(); alert("Error"); }
+        }
+
+        // --- 6. DEPOSITS ---
+        async function loadDeposits() {
+            const list = document.getElementById('admin-deposits-list');
+            list.innerHTML = 'Loading deposits...';
+            try {
+                const snap = await db.collection('transactions').where('type', '==', 'deposit').where('status', '==', 'pending').get();
+                list.innerHTML = '';
+                if(snap.empty) { list.innerHTML = 'No pending deposits.'; return; }
+
+                snap.forEach(doc => {
+                    const d = doc.data();
+                    list.innerHTML += `
+                    <div class="list-item">
+                        <p><b>User:</b> ${d.username}</p>
+                        <p><b>TrxID:</b> <span style="color:#3b82f6;">${d.trxId}</span></p>
+                        <p><b>Amount:</b> <span style="color:#22c55e; font-size:18px; font-weight:bold;">${d.amount} TK</span></p>
+                        
+                        <div class="flex-btns" style="margin-top:10px;">
+                            <button class="btn btn-success" onclick="approveDeposit('${doc.id}', '${d.userId}', ${d.amount})">✅ Add to Deposit Bal</button>
+                            <button class="btn btn-danger" onclick="rejectTransaction('${doc.id}', 'transactions')">❌ Reject</button>
+                        </div>
+                    </div>`;
+                });
+            } catch(e) { list.innerHTML = 'Error loading deposits.'; }
+        }
+
+        async function approveDeposit(docId, userId, amount) {
+            showLoader();
+            try {
+                const userRef = db.collection('users').doc(userId);
+                const userDoc = await userRef.get();
+                if(userDoc.exists) {
+                    await userRef.update({ depositBalance: (userDoc.data().depositBalance || 0) + amount });
+                    await db.collection('transactions').doc(docId).update({ status: 'approved' });
+                    hideLoader(); alert("Deposit Approved!");
+                    loadDeposits();
+                }
+            } catch(e) { hideLoader(); alert("Error"); }
+        }
+
+        // --- 7. WITHDRAWS ---
+        async function loadWithdraws() {
+            const list = document.getElementById('admin-withdraws-list');
+            list.innerHTML = 'Loading withdraws...';
+            try {
+                const snap = await db.collection('transactions').where('type', '==', 'withdraw').where('status', '==', 'pending').get();
+                list.innerHTML = '';
+                if(snap.empty) { list.innerHTML = 'No pending withdraws.'; return; }
+
+                snap.forEach(doc => {
+                    const d = doc.data();
+                    list.innerHTML += `
+                    <div class="list-item">
+                        <p><b>User:</b> ${d.username}</p>
+                        <p><b>Send To (bKash):</b> <span style="color:#ef4444; font-weight:bold; font-size:16px;">${d.phone}</span></p>
+                        <p><b>Amount:</b> <span style="font-size:18px; font-weight:bold;">${d.amount} TK</span></p>
+                        
+                        <div class="flex-btns" style="margin-top:10px;">
+                            <button class="btn btn-success" onclick="approveWithdraw('${doc.id}')">✅ Paid</button>
+                            <button class="btn btn-warning" onclick="refundWithdraw('${doc.id}', '${d.userId}', ${d.amount})">↩️ Refund</button>
+                            <button class="btn btn-danger" onclick="rejectTransaction('${doc.id}', 'transactions')">❌ Reject (No Refund)</button>
+                        </div>
+                    </div>`;
+                });
+            } catch(e) { list.innerHTML = 'Error loading withdraws.'; }
+        }
+
+        async function approveWithdraw(docId) {
+            showLoader();
+            try {
+                await db.collection('transactions').doc(docId).update({ status: 'approved' });
+                hideLoader(); alert("Marked as Paid!"); loadWithdraws();
+            } catch(e) { hideLoader(); alert("Error"); }
+        }
+
+        async function refundWithdraw(docId, userId, amount) {
+            showLoader();
+            try {
+                const userRef = db.collection('users').doc(userId);
+                const userDoc = await userRef.get();
+                if(userDoc.exists) {
+                    await userRef.update({ winningBalance: (userDoc.data().winningBalance || 0) + amount });
+                    await db.collection('transactions').doc(docId).update({ status: 'refunded' });
+                    hideLoader(); alert("Refunded! Money returned to user's winning balance.");
+                    loadWithdraws();
+                }
+            } catch(e) { hideLoader(); alert("Error"); }
+        }
+
+        // --- 8. GENERIC REJECT ---
+        async function rejectTransaction(docId, collectionName) {
+            if(!confirm("Are you sure you want to reject this?")) return;
+            showLoader();
+            try {
+                await db.collection(collectionName).doc(docId).update({ status: 'rejected' });
+                hideLoader(); alert("Rejected successfully.");
+                if(collectionName === 'transactions') { loadDeposits(); loadWithdraws(); }
+                else { loadResults(); }
+            } catch(e) { hideLoader(); alert("Error"); }
+        }
+
+        // --- 9. USERS BALANCE EDIT ---
+        async function searchUser() {
+            const uname = document.getElementById('search-username').value.trim();
+            if(!uname) return;
+            showLoader();
+            try {
+                const snap = await db.collection('users').where('username', '==', uname).get();
+                hideLoader();
+                if(snap.empty) { alert("User not found!"); document.getElementById('user-edit-area').style.display='none'; return; }
+                
+                snap.forEach(doc => {
+                    const u = doc.data();
+                    document.getElementById('u-display-name').textContent = "User: " + u.username;
+                    document.getElementById('u-edit-id').value = doc.id;
+                    document.getElementById('u-dep').value = u.depositBalance || 0;
+                    document.getElementById('u-win').value = u.winningBalance || 0;
+                    document.getElementById('user-edit-area').style.display='block';
+                });
+            } catch(e) { hideLoader(); alert("Error searching."); }
+        }
+
+        async function updateUserBalance() {
+            const uid = document.getElementById('u-edit-id').value;
+            const newDep = parseInt(document.getElementById('u-dep').value);
+            const newWin = parseInt(document.getElementById('u-win').value);
+            showLoader();
+            try {
+                await db.collection('users').doc(uid).update({ depositBalance: newDep, winningBalance: newWin });
+                hideLoader(); alert("Balances Updated Successfully!");
+                document.getElementById('user-edit-area').style.display='none';
+                document.getElementById('search-username').value = '';
+            } catch(e) { hideLoader(); alert("Error updating."); }
+        }
+
+        // Initial load
+        loadSettings();
+    </script>
+</body>
+</html>
